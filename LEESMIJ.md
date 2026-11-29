@@ -8,6 +8,7 @@ Een app voor op de gsm om je gewicht, BMI en calorieën bij te houden. Ze werkt 
 |---|---|
 | `index.html` | De volledige app |
 | `voeding.js` | Ingebouwde lijst van 183 gewone voedingsmiddelen (kcal per 100 g en portiegewichten) |
+| `gerechten.js` | Extra: 21 kant-en-klare gerechten en 10 rauwe ingrediënten uit dezelfde USDA-tabel |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Naam en icoon voor het startscherm |
 | `sw.js` | Zorgt dat de app ook zonder internet opent |
 
@@ -36,7 +37,11 @@ Open de app daarna altijd via het icoon. Op een iPhone kan Safari de gegevens va
   - **Gewone voeding** (brood, kaas, fruit, groenten, vlees, dranken …) zit in de ingebouwde basislijst, met porties zoals *1 snee*, *1 middelgroot* of *glas 200 ml*. Voor producten zonder vaste portie (vlees, rijst, pasta …) kies je het gewicht.
   - **Verpakte producten:** scan de **barcode** (▥) of tik de cijfers onder de barcode in.
   - **Speciaalbier of wijn** die niet in de lijst staat: kies *🍺 Bier of wijn: berekenen via alcohol%*. Je geeft het alcoholpercentage en de hoeveelheid in (en eventueel de koolhydraten van het etiket), en de app berekent de kcal. Een Duvel van 8,5% en 33 cl geeft zo 153 kcal uit de alcohol alleen; de suikers komen daar nog bij.
-  - Staat iets er niet in, geef dan de kcal één keer zelf in.
+  - **In de controlelijst** pas je de hoeveelheid aan met − / + of een portieknop (bv. *kom*, *25 cl*, *1 eetlepel*). Twijfelt de app (bv. "soep"), dan toont ze keuzeknoppen. Wat je kiest, onthoudt ze voor dat woord.
+  - **Dranken** hebben snelknoppen 15 · 20 · 25 · 33 · 50 cl. Maten zoals "kom soep", "glas wijn" of "2 tassen koffie" begrijpt de app ook.
+  - **Eigen gerecht** (bv. stoofvlees): kies *🍲 Eigen gerecht samenstellen*, geef een naam en het aantal porties, en zeg de ingrediënten van de hele pot ("1 kg rundvlees, 2 uien, 33 cl bier"). Daarna volstaat "stoofvlees".
+  - Staat iets er niet in, geef dan de kcal één keer zelf in (*✏️ Zelf kcal ingeven*). Kies daar *🧮 Via etiket (per 100 g)* om te laten uitrekenen: kcal per 100 g × gewicht van 1 stuk × aantal (bv. 3 sneetjes kalkoengebraad van 15 g). Weet je de kcal niet, tik dan op *💬 Vraag het aan de Claude-app*: de vraag gaat via het deelmenu naar de Claude-app (of wordt gekopieerd), en het antwoord vul je in de rekenhulp in.
+  - Een fout product in de zoekresultaten haal je weg met **✕**. Het komt dan niet meer terug, ook niet bij automatisch invullen. Terugzetten kan via ⚙️ Instellingen → *Mijn producten*.
   - Alles wat je toevoegt, komt in *Mijn producten* en staat de volgende keer bovenaan.
 - **Polar Flow automatisch:** na het eenmalig installeren van de tussenserver (zie `server/INSTALLEREN.md`) koppel je in Instellingen met je Polar-account. Daarna haalt de app stappen, actieve kcal en trainingen vanzelf op.
 - **Polar Flow met de hand:** neem 's avonds het getal uit het dagoverzicht van Polar Flow over. Vul het **totaal verbruik** in (inclusief rustverbruik) of enkel de **actieve kcal**, niet allebei. Controleer in Polar welk getal het is. Laat je het leeg, dan rekent de app met een schatting.
@@ -55,4 +60,4 @@ Pas je iets aan in `index.html`, verhoog dan ook het nummer in `sw.js` (`calorie
 - Open Food Facts laat apps buiten hun eigen website niet meer op **naam** zoeken (getest op 23/11/2026). Opzoeken via **barcode** werkt wel.
 - Spraak via de 🎤-knop werkt in Chrome op Android. Op een iPhone verschijnt de knop alleen als Safari spraakherkenning aanbiedt; de microfoon van het toetsenbord werkt altijd.
 - De barcodescanner met camera werkt in Chrome op Android. Op een iPhone tik je de cijfers in.
-- Calorieën en dagbudget zijn schattingen. Dit is een hulpmiddel om op te volgen, geen medisch advies.
+- Calorieën en wat je mag eten, zijn schattingen. Dit is een hulpmiddel om op te volgen, geen medisch advies.

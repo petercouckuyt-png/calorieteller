@@ -90,6 +90,14 @@ details summary{font-weight:700;cursor:pointer;color:var(--g);padding:2px 0}
 .ib.rec{background:var(--r);color:#fff;animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
 .res li{cursor:pointer}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.opts .btn{margin:0;padding:11px 8px;font-size:14px;line-height:1.25}
+.res li .x{flex:0 0 auto}
+.res li.more{justify-content:center;color:var(--g);font-weight:700}
+.stat.near{background:#FFF3E0}.stat.near b{color:var(--o)}
+.stat.over{background:#FDECEA}.stat.over b{color:var(--r)}
+.bar div.near{background:linear-gradient(90deg,#FFB74D,var(--o))}
+.calcsw{margin-top:8px}
 .res li.nodata{opacity:.55}
 .queue{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .queue .chip{font-size:13px;padding:5px 10px}
@@ -206,6 +214,7 @@ li.rv{display:block;padding:12px 2px}
   <details><summary>🍽️ Mijn producten (<span id="favN">0</span>)</summary>
    <p class="small">Alles wat je ooit toevoegde, wordt hier onthouden zodat je het snel terugvindt, ook zonder internet.</p>
    <ul id="favList"></ul>
+   <ul id="hidList" style="margin-top:10px"></ul>
   </details>
  </div>
  <div class="card">
@@ -254,12 +263,14 @@ li.rv{display:block;padding:12px 2px}
    <div class="queue" id="queue"></div>
    <div class="small" id="hint" style="margin-top:6px">Zeg 🎤 of typ alles in één keer, bv. "koffie met melk, 2 boterhammen met kaas en een potje yoghurt van 125 g". De app vult het zelf in; jij controleert.</div>
    <button class="btn" id="autoBtn" style="display:none">✓ Invullen</button>
+   <div class="opts">
+    <button class="btn sec" id="online">🔎 Zoek online (Open Food Facts)</button>
+    <button class="btn sec" id="alcBtn">🍺 Bier of wijn via alcohol%</button>
+    <button class="btn sec" id="recBtn">🍲 Eigen gerecht samenstellen</button>
+    <button class="btn sec" id="manual">✏️ Zelf kcal ingeven</button>
+   </div>
    <div class="card" style="margin-top:10px"><h2>Resultaten</h2><ul class="res" id="local"></ul></div>
-   <button class="btn" id="online">🔎 Zoek online (Open Food Facts)</button>
    <div class="card" style="margin-top:10px;display:none" id="onlineBox"><h2>Open Food Facts</h2><ul class="res" id="remote"></ul></div>
-   <button class="btn sec" id="alcBtn">🍺 Bier of wijn: berekenen via alcohol%</button>
-   <button class="btn sec" id="recBtn">🍲 Eigen gerecht samenstellen</button>
-   <button class="btn sec" id="manual">✏️ Zelf kcal ingeven</button>
   </div>
   <div id="stReview" style="display:none">
    <div class="card" id="recBox" style="display:none"><h2>🍲 Eigen gerecht</h2>
@@ -278,7 +289,12 @@ li.rv{display:block;padding:12px 2px}
    <div class="card">
     <h2 id="pName" style="text-transform:none;letter-spacing:0;font-size:17px;color:var(--t)"></h2>
     <div class="small" id="pBrand"></div>
-    <div id="pNameBox" style="display:none"><label>Naam</label><input id="pNameIn" placeholder="bv. Boterham met kaas"></div>
+    <div id="pNameBox" style="display:none"><label>Naam</label><input id="pNameIn" placeholder="bv. Boterham met kaas">
+     <label>Hoe wil je de kcal ingeven?</label>
+     <div class="chips calcsw" id="modeChips"><button class="chip" data-u="1">Totaal per stuk/portie</button><button class="chip" data-u="0">🧮 Via etiket (per 100 g)</button></div>
+     <div class="small" id="modeHint"></div>
+     <button class="btn sec" id="askClaude">💬 Kcal niet gekend? Vraag het aan de Claude-app</button>
+    </div>
     <div id="alcBox" style="display:none">
      <label>Naam</label><input id="aName" placeholder="bv. Duvel">
      <div class="row">
@@ -415,15 +431,18 @@ function renderToday(){
  if(e.budget==null){
   html=`<div class="big">${f0(ate)} kcal</div><div class="small">gegeten. Vul geslacht, geboortejaar, lengte en gewicht in bij ⚙️ Instellingen om te berekenen hoeveel je mag eten.</div>`;
  }else{
-  const left=e.budget-ate,over=left<0;
-  html=`<div class="big" style="color:${over?'var(--r)':'var(--g)'}">${over?f0(-left)+' kcal te veel':'Nog '+f0(left)+' kcal'}</div>
+  const left=e.budget-ate,over=left<0,pct=e.budget>0?ate/e.budget*100:0,near=!over&&pct>=90,lvl=over?'over':near?'near':'';
+  html=`<div class="big" style="color:${over?'var(--r)':near?'var(--o)':'var(--g)'}">${over?f0(-left)+' kcal te veel':'Nog '+f0(left)+' kcal'}</div>
   <div class="small">${over?'gegeten vandaag':'mag je vandaag nog eten'}</div>
-  <div class="bar"><div class="${over?'over':''}" style="width:${Math.min(100,ate/e.budget*100)}%"></div></div>
+  <div class="bar"><div class="${lvl}" style="width:${Math.min(100,pct)}%"></div></div>
   <div class="stats three" style="margin-top:10px">
    <div class="stat"><b>${f0(ate)}</b><span>Gegeten</span></div>
    <div class="stat"><b>${f0(e.burn)}</b><span>Verbruik</span></div>
-   <div class="stat"><b>${f0(e.budget)}</b><span>Maximum vandaag</span></div>
-  </div>
+   <div class="stat ${lvl}"><b>${f0(e.budget)}</b><span>Maximum vandaag${over?' ⚠️':''}</span></div>
+  </div>`;
+  if(over)html+=`<div class="small" style="color:var(--r);margin-top:8px"><b>Maximum overschreden.</b> Je hebt vandaag ${f0(-left)} kcal meer gegeten dan je maximum. Je valt deze dag dus minder af dan gepland${-left>e.deficit?', of je komt iets bij':''}. Eén dag maakt weinig uit: het gaat om het gemiddelde over de week.${e.partial?' Beweeg je vandaag nog, dan stijgt je maximum mee.':''}</div>`;
+  else if(near)html+=`<div class="small" style="color:var(--o);margin-top:8px"><b>Bijna aan je maximum</b> (${f0(pct)}%). Je kunt vandaag nog ${f0(left)} kcal eten.</div>`;
+  html+=`
   <div class="small" style="margin-top:8px">Om ${cv(e.rate)} kg per week af te vallen, eet je ${f0(e.deficit)} kcal minder dan je verbruikt (${e.how}).</div>`;
   const minK=P().sex==='v'?1200:1500;
   if(e.partial)html+=`<div class="small" style="margin-top:6px">Je maximum groeit nog mee met wat je vandaag beweegt.</div>`;
@@ -546,6 +565,9 @@ function renderSettings(){
  $('favN').textContent=favs.length;
  $('favList').innerHTML=favs.map(([k,f])=>`<li><span class="nm">${esc(f.name)}<small>${esc(f.brand||'')} ${f.unitKcal!=null?f0(f.unitKcal)+' kcal/stuk':f0(f.per100)+' kcal/100 g'}</small></span><button class="x" data-k="${esc(k)}" aria-label="Verwijderen">✕</button></li>`).join('')||'<li class="small">Nog geen producten.</li>';
  $('favList').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(confirm(S.foods[b.dataset.k].name+' uit de lijst halen?')){delete S.foods[b.dataset.k];save();renderSettings()}});
+ const hid=Object.entries(S.hidden||{}).sort((a,b)=>a[1].localeCompare(b[1],'nl'));
+ $('hidList').innerHTML=hid.length?'<li class="small" style="display:block">Verwijderd uit de zoekresultaten (tik ↩ om terug te zetten):</li>'+hid.map(([k,n])=>`<li><span class="nm">${esc(n)}</span><button class="lnk" data-k="${esc(k)}">↩ Terugzetten</button></li>`).join(''):'';
+ $('hidList').querySelectorAll('button').forEach(b=>b.onclick=()=>{delete S.hidden[b.dataset.k];save();renderSettings();toast('Teruggezet ✓')});
  $('srv').value=S.srv||DEFAULT_SRV;
  $('polStatus').textContent=S.polar?`Gekoppeld sinds ${nice(S.polar.since)}.${S.polar.last?' Laatst opgehaald: '+new Date(S.polar.last).toLocaleString('nl-BE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':''}`:'Niet gekoppeld. Vul het adres van de tussenserver in en koppel met je eigen Polar-account.';
  $('polLink').textContent=S.polar?'Opnieuw koppelen':'Koppel met Polar';$('polUnlink').style.display=S.polar?'block':'none';
@@ -608,7 +630,7 @@ $('shBack').onclick=()=>{const s=stepNow();
  else closeSheet()};
 function showStep(s){$('stSearch').style.display=s==='search'?'block':'none';$('stReview').style.display=s==='review'?'block':'none';$('stPortion').style.display=s==='portion'?'block':'none';
  $('shTitle').textContent=s==='search'?(SH.recipe?'Ingrediënt zoeken':'Toevoegen'):s==='review'?(SH.recipe?'Gerecht samenstellen':'Controleren'):SH.editIdx!=null||SH.rvIdx!=null?'Aanpassen':'Hoeveel?';
- $('recBtn').style.display=SH.recipe?'none':'block'}
+ $('recBtn').style.display=SH.recipe?'none':''}
 
 const NW={een:1,'één':1,eén:1,twee:2,drie:3,vier:4,vijf:5,zes:6,zeven:7,acht:8,negen:9,tien:10,half:.5,halve:.5,anderhalf:1.5,anderhalve:1.5};
 function parseQty(s){
@@ -636,10 +658,18 @@ const tokens=t=>norm(t).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!['met','van'
 const score=(tk,hay)=>tk.reduce((a,w,i)=>a+(hay.includes(w)?(i===0?1.5:1):0),0);
 function renderQueue(){$('queue').innerHTML=SH.queue.length?'<span class="small">Nog te doen:</span>'+SH.queue.map((q,i)=>`<button class="chip" data-i="${i}">${esc(q)}</button>`).join(''):'';
  $('queue').querySelectorAll('button').forEach(b=>b.onclick=()=>{const q=SH.queue.splice(+b.dataset.i,1)[0];setQuery(q)})}
-function setQuery(q){$('q').value=q;$('onlineBox').style.display='none';renderQueue();const n=renderLocal();if(!n&&navigator.onLine)offSearch()}
+function setQuery(q){$('q').value=q;SH.more=false;$('onlineBox').style.display='none';renderQueue();const n=renderLocal();if(!n&&navigator.onLine)offSearch()}
 /* ingebouwde lijst (voeding.js, USDA) + extra zoekwoorden */
 const ALIAS={'Wit brood':'boterham sandwich toast','Bruin/volkorenbrood':'boterham bruin grijs','Meergranenbrood':'boterham','Stokbrood':'baguette','Pistolet':'broodje','Pitabrood':'pita','Koffiekoek (met fruit)':'koffiekoek','Havermout (droog)':'havervlokken','Havermoutpap (met water)':'pap','Granola / krokante muesli':'muesli','Halvarine (40%)':'smeer','Minarine (60%)':'smeer becel','Chocopasta (hazelnoot)':'choco nutella','Confituur':'jam','Hesp':'ham','Gouda (kaas)':'kaas jonge','Emmentaler (kaas)':'kaas','Brie':'kaas','Camembert':'kaas','Mozzarella':'kaas','Parmezaan':'kaas','Feta':'kaas','Roomkaas':'kaas philadelphia','Cottage cheese':'kaas','Ricotta':'kaas','Ei, gekookt':'eitje','Spiegelei':'eitje','Roerei':'eitje','Room (vloeibaar)':'kookroom','Koffiemelk / koffieroom':'melk','Vanille-ijs':'ijsje roomijs','Aardappelen, gekookt':'patatten','Frieten (frituur)':'friet frietjes patat','Ovenfrieten':'friet frietjes','Rijst wit, gekookt':'rijst','Pasta, gekookt':'spaghetti macaroni penne','Rundergehakt, gebakken':'gehakt','Varkensgehakt, gebakken':'gehakt','Gehaktballetjes':'balletjes','Steak':'biefstuk','Spek, gebakken':'spekjes bacon','Braadworst':'worst','Knakworst':'worst frankfurter','Zalm, gebakken':'vis','Kabeljauw':'vis','Garnalen':'grijze','Mosselen':'moules','Vissticks':'vis','Spaghetti bolognese':'spaghetti','Pizza (kaas)':'pizza',"Pinda's":'nootjes','Chips':'chipjes','Melkchocolade':'chocolade','Pure chocolade':'chocolade','Boterkoekjes':'koekje','Chocoladekoekjes':'koekje','Gemberkoekjes':'koekje','Cake':'cake','Gummisnoep':'snoep','Mueslireep':'reep','Koffie, zwart':'koffie','Cola zero/light':'cola','Frisdrank sinaas':'fanta sinas','Sinaasappelsap':'appelsiensap fruitsap','Appelsap':'fruitsap','Bier (pils)':'pintje','Rode wijn':'wijn','Witte wijn':'wijn','Sterkedrank':'jenever whisky gin rum vodka','Mayonaise':'mayo','Vinaigrette':'dressing','Tomatensaus':'saus','Sinaasappel':'appelsien','Mandarijn':'clementine','Aardbeien':'aardbei','Druiven':'druif'};
 const BASEL=[...(typeof BASE!=='undefined'?BASE:[]),...(typeof DISHES!=='undefined'?DISHES:[])].map(([name,per100,portions,id,extra])=>({key:'usda:'+id,name,per100,portions,src:'USDA',hay:norm(name+' '+(ALIAS[name]||'')+' '+(extra||''))}));
+// verborgen producten (✕ in de resultaten): komen niet meer terug bij zoeken of automatisch invullen
+const isHidden=k=>!!(S.hidden&&S.hidden[k]);
+function hideProduct(k,name){
+ if(!confirm(`"${name}" verwijderen?\nHet komt niet meer terug bij het zoeken. Terugzetten kan via ⚙️ Instellingen → Mijn producten.`))return;
+ delete S.foods[k];
+ if(!k.startsWith('own:')&&!k.startsWith('off:'))(S.hidden||(S.hidden={}))[k]=name; // basislijst: verbergen
+ save();renderLocal();toast(`${name} verwijderd`)}
+const LIMIT=8;
 function renderLocal(){
  const {term}=parseQty($('q').value),tk=tokens(term);
  let favs=Object.entries(S.foods).map(([k,f])=>({k,f,hay:norm(f.name+' '+(f.brand||'')+' '+(ALIAS[f.name]||''))}));
@@ -648,16 +678,22 @@ function renderLocal(){
  favs=favs.slice(0,25);
  const own=new Set(favs.map(x=>x.k));
  let base=[];
- if(tk.length)base=BASEL.filter(b=>!own.has(b.key)).map(b=>({b,score:score(tk,b.hay),start:b.hay.startsWith(tk[0])})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.start-a.start||a.b.name.localeCompare(b.b.name,'nl')).slice(0,25);
- const row=(k,name,sub,right,attr)=>`<li ${attr}="${esc(k)}"><span class="nm">${esc(name)}<small>${esc(sub)}</small></span><span class="v small">${right}</span></li>`;
- $('local').innerHTML=favs.map(x=>row(x.k,x.f.name,x.f.brand||(x.k.startsWith('usda:')?'USDA':''),x.f.unitKcal!=null?f0(x.f.unitKcal)+' kcal/st':f0(x.f.per100)+' /100 g','data-k')).join('')
-  +base.map(({b})=>row(b.key,b.name,'Basislijst (USDA)',f0(b.per100)+' /100 g','data-b')).join('')
+ if(tk.length)base=BASEL.filter(b=>!own.has(b.key)&&!isHidden(b.key)).map(b=>({b,score:score(tk,b.hay),start:b.hay.startsWith(tk[0])})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.start-a.start||a.b.name.localeCompare(b.b.name,'nl')).slice(0,25);
+ const row=(k,name,sub,right,attr)=>`<li ${attr}="${esc(k)}"><span class="nm">${esc(name)}<small>${esc(sub)}</small></span><span class="v small">${right}</span><button class="x" aria-label="Verwijderen">✕</button></li>`;
+ const rows=favs.map(x=>row(x.k,x.f.name,x.f.brand||(x.k.startsWith('usda:')?'USDA':''),x.f.unitKcal!=null?f0(x.f.unitKcal)+' kcal/st':f0(x.f.per100)+' /100 g','data-k'))
+  .concat(base.map(({b})=>row(b.key,b.name,'Basislijst (USDA)',f0(b.per100)+' /100 g','data-b')));
+ const shown=SH.more?rows:rows.slice(0,LIMIT);
+ $('local').innerHTML=shown.join('')
+  +(rows.length>shown.length?`<li class="more" id="moreRes">Toon meer (${rows.length-shown.length})</li>`:'')
   ||`<li class="small">${tk.length?'Niets gevonden. Probeer een ander woord, scan de barcode of geef de kcal zelf in.':'Typ wat je gegeten of gedronken hebt. Producten die je al eens toevoegde, staan hier bovenaan.'}</li>`;
  $('local').querySelectorAll('li[data-k]').forEach(li=>li.onclick=()=>pick({...S.foods[li.dataset.k],key:li.dataset.k}));
  $('local').querySelectorAll('li[data-b]').forEach(li=>li.onclick=()=>pick(BASEL.find(b=>b.key===li.dataset.b)));
- return favs.length+base.length;
+ $('local').querySelectorAll('li .x').forEach(x=>x.onclick=e=>{e.stopPropagation();const li=x.closest('li'),k=li.dataset.k||li.dataset.b;
+  hideProduct(k,li.dataset.k?S.foods[k].name:BASEL.find(b=>b.key===k).name)});
+ if($('moreRes'))$('moreRes').onclick=()=>{SH.more=true;renderLocal()};
+ return rows.length;
 }
-$('q').addEventListener('input',()=>{renderLocal();$('autoBtn').style.display=$('q').value.trim()&&SH.rvIdx==null?'block':'none'});
+$('q').addEventListener('input',()=>{SH.more=false;renderLocal();$('autoBtn').style.display=$('q').value.trim()&&SH.rvIdx==null?'block':'none'});
 // Enter / "Ga" op het toetsenbord doet hetzelfde als inspreken: alles automatisch invullen
 function submitTyped(){$('q').blur();const t=$('q').value.trim();if(!t)return;
  if(/^\d{8,14}$/.test(t))lookupCode(t);else if(SH.rvIdx!=null){renderLocal()}else autoFill(t)}
@@ -721,7 +757,7 @@ function candidates(text,hint){
  Object.entries(S.foods).forEach(([k,f])=>{const sc=score2(tk,norm(f.name+' '+(f.brand||'')+' '+(ALIAS[f.name]||'')),f.name,hint);if(sc>0||k===chosen)out.push({prod:{...f,key:k},score:sc+1+Math.min(1,(f.uses||0)/5)+(k===chosen?5:0),sure:k===chosen})});
  const own=new Set(out.map(o=>o.prod.key));
  const raw=SH.recipe?1.5:0; // bij een gerecht samenstellen: rauwe/droge ingrediënten eerst
- BASEL.forEach(b=>{if(own.has(b.key))return;const sc=score2(tk,b.hay,b.name,hint);if(sc>0)out.push({prod:b,score:sc+(b.key===chosen?5:0)+(/\b(rauw|droog)\b/i.test(b.name)?raw:0),sure:b.key===chosen})});
+ BASEL.forEach(b=>{if(own.has(b.key)||isHidden(b.key))return;const sc=score2(tk,b.hay,b.name,hint);if(sc>0)out.push({prod:b,score:sc+(b.key===chosen?5:0)+(/\b(rauw|droog)\b/i.test(b.name)?raw:0),sure:b.key===chosen})});
  return out.sort((a,b)=>b.score-a.score||a.prod.name.length-b.prod.name.length);
 }
 // maak een dag-item uit product + hoeveelheid (zelfde vorm als bij handmatig toevoegen)
@@ -928,6 +964,7 @@ function pick(prod,item){
  $('gChips').innerHTML=opts.map(([v,l])=>`<button class="chip" data-g="${v}">${esc(l)}</button>`).join('');
  $('gChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('pG').value=cv(b.dataset.g);calc()});
  renderMealChips();
+ if(manual)setMode(unit,true);
  $('pAdd').textContent=SH.editIdx!=null||SH.rvIdx!=null?'Bewaren':'Toevoegen';
  $('pOther').style.display=SH.rvIdx!=null?'block':'none';
  showStep('portion');calc();
@@ -947,13 +984,31 @@ function calc(){const n=num($('pN').value)||0;let k=null;
 $('nMin').onclick=()=>{const n=num($('pN').value)||1;$('pN').value=cv(n>1?n-1:Math.max(.5,n-.5));calc()};
 $('nPlus').onclick=()=>{const n=num($('pN').value)||0;$('pN').value=cv(n<1?n+.5:n+1);calc()};
 $('manual').onclick=()=>pick({});
+/* zelf ingeven: totaal per stuk, of rekenhulp met kcal per 100 g van het etiket × gewicht × aantal */
+function setMode(unit,quiet){
+ SH.unit=unit;
+ $('unitBox').style.display=unit?'block':'none';$('per100Box').style.display=unit?'none':'block';$('gramBox').style.display=unit?'none':'block';
+ $('modeChips').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.u==='1')===unit));
+ $('modeHint').innerHTML=unit?'Vul de kcal van één stuk of portie in.':
+  'Neem de <b>kcal per 100 g</b> over van het etiket. Vul bij <b>gewicht</b> het gewicht van één stuk, snee of potje in, en bij <b>aantal</b> hoeveel je er nam.<br>Bv. 3 sneetjes kalkoengebraad van 15 g: gewicht 15, aantal 3. Een schaaltje yoghurt van 150 g: gewicht 150, aantal 1.';
+ if(!quiet)setTimeout(()=>$(unit?'pUnit':'pPer100').focus(),50);
+ calc()}
+$('modeChips').querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.u==='1'));
+// vraag via het deelmenu doorgeven aan de Claude-app (gratis); het antwoord vul je zelf in via de rekenhulp
+$('askClaude').onclick=async()=>{
+ const name=$('pNameIn').value.trim()||parseQty($('q').value).term;
+ if(!name){toast('Geef eerst een naam in');$('pNameIn').focus();return}
+ const text=`Hoeveel kcal bevat "${name}"? Antwoord kort met: 1) kcal per 100 g (of per 100 ml), 2) het gewicht in gram van één gewone portie (bv. 1 snee, 1 potje, 1 stuk). Gebruik typische waarden voor producten uit Belgische winkels.`;
+ setMode(false,true);
+ try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);toast('Vraag gekopieerd. Open de Claude-app en plak ze daar.')}catch(e){prompt('Kopieer deze vraag naar de Claude-app:',text)}};
 $('pAdd').onclick=()=>{
  const k=calc();if(k==null)return;const pr=SH.prod;
  let name=SH.alc?$('aName').value.trim():(pr.name||$('pNameIn').value.trim());name=name.charAt(0).toUpperCase()+name.slice(1);if(!name){toast('Geef een naam in');$(SH.alc?'aName':'pNameIn').focus();return}
  if(SH.alc){const ml=num($('aMl').value);name=`${name} (${cv(num($('aPct').value))}%, ${ml%10?cv(ml)+' ml':cv(ml/10)+' cl'}${num($('aCarb').value)==null?', zonder suikers':''})`}
  const n=num($('pN').value)||1;
  const it={name,brand:pr.brand||'',meal:SH.meal,n,kcal:Math.round(k),key:pr.key||'own:'+norm(name)};
- if(SH.alc){it.unitKcal=Math.round(alcPer());it.kcal=Math.round(n*it.unitKcal)}else if(SH.unit)it.unitKcal=num($('pUnit').value);else{it.g=num($('pG').value);it.per100=num($('pPer100').value);const pl=porLabel(pr,it.g);if(pl)it.pl=pl}
+ if(SH.alc){it.unitKcal=Math.round(alcPer());it.kcal=Math.round(n*it.unitKcal)}else if(SH.unit)it.unitKcal=num($('pUnit').value);else{it.g=num($('pG').value);it.per100=num($('pPer100').value);const pl=pr.name?porLabel(pr,it.g):null;if(pl)it.pl=pl}
  if(SH.rvIdx!=null){ // terug naar de controlelijst
   SH.review[SH.rvIdx]={text:SH.review[SH.rvIdx].text,prod:{...pr,name,key:it.key,unitKcal:it.unitKcal??pr.unitKcal},it,flag:null};
   SH.rvIdx=null;showStep('review');renderReview();return}
