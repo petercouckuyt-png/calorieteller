@@ -9,6 +9,7 @@ Een app voor op de gsm om je gewicht, BMI en calorieën bij te houden. Ze werkt 
 | `index.html` | De volledige app |
 | `voeding.js` | Ingebouwde lijst van 183 gewone voedingsmiddelen (kcal per 100 g en portiegewichten) |
 | `gerechten.js` | Extra: 21 kant-en-klare gerechten en 10 rauwe ingrediënten uit dezelfde USDA-tabel |
+| `macros.js` | Proteïne, koolhydraten en vet per 100 g voor alle producten uit `voeding.js` en `gerechten.js` (zelfde USDA-tabel) |
 | `manifest.webmanifest`, `icon*.png`, `icon.svg` | Naam en icoon voor het startscherm |
 | `sw.js` | Zorgt dat de app ook zonder internet opent |
 
@@ -40,9 +41,11 @@ Open de app daarna altijd via het icoon. Op een iPhone kan Safari de gegevens va
   - **In de controlelijst** pas je de hoeveelheid aan met − / + of een portieknop (bv. *kom*, *25 cl*, *1 eetlepel*). Twijfelt de app (bv. "soep"), dan toont ze keuzeknoppen. Wat je kiest, onthoudt ze voor dat woord.
   - **Dranken** hebben snelknoppen 15 · 20 · 25 · 33 · 50 cl. Maten zoals "kom soep", "glas wijn" of "2 tassen koffie" begrijpt de app ook.
   - **Eigen gerecht** (bv. stoofvlees): kies *🍲 Eigen gerecht samenstellen*, geef een naam en het aantal porties, en zeg de ingrediënten van de hele pot ("1 kg rundvlees, 2 uien, 33 cl bier"). Daarna volstaat "stoofvlees".
-  - Staat iets er niet in, geef dan de kcal één keer zelf in (*✏️ Zelf kcal ingeven*). Kies daar *🧮 Via etiket (per 100 g)* om te laten uitrekenen: kcal per 100 g × gewicht van 1 stuk × aantal (bv. 3 sneetjes kalkoengebraad van 15 g). Weet je de kcal niet, tik dan op *💬 Vraag het aan de Claude-app*: de vraag gaat via het deelmenu naar de Claude-app (of wordt gekopieerd), en het antwoord vul je in de rekenhulp in.
+  - Staat iets er niet in, geef dan de kcal één keer zelf in (*✏️ Zelf kcal ingeven*). Standaard rekent de app via het etiket: kcal per 100 g × hoeveel per keer × aantal. Hoeveel per keer kies je met een knop (koffielepel, eetlepel, potje, schaaltje, kom, bord, 15–50 cl of een gewicht) of je typt het zelf (bv. 3 sneetjes kalkoengebraad van 15 g: 15 en aantal 3). Je kunt er ook de proteïne per 100 g van het etiket bij invullen. Wil je liever één totaal per stuk ingeven, kies dan *Totaal per stuk/portie*. Weet je de kcal niet, tik dan op *💬 Vraag het aan de Claude-app*: de vraag gaat via het deelmenu naar de Claude-app (of wordt gekopieerd), en het antwoord vul je in de rekenhulp in.
   - Een fout product in de zoekresultaten haal je weg met **✕**. Het komt dan niet meer terug, ook niet bij automatisch invullen. Terugzetten kan via ⚙️ Instellingen → *Mijn producten*.
   - Alles wat je toevoegt, komt in *Mijn producten* en staat de volgende keer bovenaan.
+- **Proteïne:** onder de calorieën staat een balk *Proteïne … / … g* met je streefwaarde. Die is standaard 1,2 g per kg doelgewicht (of je huidige gewicht als dat lager is); in ⚙️ Instellingen kies je 0,8, 1,2 of 1,6 g per kg, of zet je het uit. Bij elke maaltijd staat de proteïne naast de kcal. Producten zonder gekende proteïne tellen niet mee; de app zegt hoeveel dat er zijn. Koolhydraten en vet staan ter info in het uitklapvak eronder, zonder streefwaarde.
+- **Alcohol** via *🍺 Bier of wijn* telt automatisch mee in wat je die dag gegeten hebt (alcohol + de koolhydraten die je van het etiket invult).
 - **Polar Flow automatisch:** na het eenmalig installeren van de tussenserver (zie `server/INSTALLEREN.md`) koppel je in Instellingen met je Polar-account. Daarna haalt de app stappen, actieve kcal en trainingen vanzelf op.
 - **Polar Flow met de hand:** neem 's avonds het getal uit het dagoverzicht van Polar Flow over. Vul het **totaal verbruik** in (inclusief rustverbruik) of enkel de **actieve kcal**, niet allebei. Controleer in Polar welk getal het is. Laat je het leeg, dan rekent de app met een schatting.
 
@@ -60,4 +63,5 @@ Pas je iets aan in `index.html`, verhoog dan ook het nummer in `sw.js` (`calorie
 - Open Food Facts laat apps buiten hun eigen website niet meer op **naam** zoeken (getest op 23/11/2026). Opzoeken via **barcode** werkt wel.
 - Spraak via de 🎤-knop werkt in Chrome op Android. Op een iPhone verschijnt de knop alleen als Safari spraakherkenning aanbiedt; de microfoon van het toetsenbord werkt altijd.
 - De barcodescanner met camera werkt in Chrome op Android. Op een iPhone tik je de cijfers in.
+- Proteïne, koolhydraten en vet komen uit dezelfde USDA-tabel (of uit Open Food Facts bij barcodes). De streefwaarde voor proteïne is een vuistregel; bij nierproblemen vraag je die best na bij je huisarts.
 - Calorieën en wat je mag eten, zijn schattingen. Dit is een hulpmiddel om op te volgen, geen medisch advies.

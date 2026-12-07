@@ -98,6 +98,15 @@ details summary{font-weight:700;cursor:pointer;color:var(--g);padding:2px 0}
 .stat.over{background:#FDECEA}.stat.over b{color:var(--r)}
 .bar div.near{background:linear-gradient(90deg,#FFB74D,var(--o))}
 .calcsw{margin-top:8px}
+.prot{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.prot .prow{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.bar.thin{height:8px;margin:6px 0 4px}
+.bar div.grey{background:#90A4AE}
+details.mac{margin-top:6px}details.mac summary{font-size:13px;font-weight:600}
+.meal h2 small{color:var(--m);font-size:12px;font-weight:400}
+.amt h4{margin:10px 0 2px;font-size:12px;color:var(--m);font-weight:600}
+.amt .chips{margin:2px 0}
+#pTotSub{text-align:center;margin-top:-2px}
 .res li.nodata{opacity:.55}
 .queue{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .queue .chip{font-size:13px;padding:5px 10px}
@@ -201,6 +210,9 @@ li.rv{display:block;padding:12px 2px}
   </div>
   <label>Dagelijkse beweging zonder Polar-getal</label>
   <select id="s_act"><option value="1.2">Weinig beweging (zittend werk)</option><option value="1.375">Licht actief</option><option value="1.55">Matig actief</option></select>
+  <label>Proteïne bijhouden</label>
+  <select id="s_prot"><option value="1.2">1,2 g per kg – bij afvallen (aanbevolen)</option><option value="0.8">0,8 g per kg – basis</option><option value="1.6">1,6 g per kg – veel sport</option><option value="0">Niet bijhouden</option></select>
+  <div class="small" style="margin-top:4px">Gerekend op je doelgewicht (of je huidige gewicht als dat lager is). Bij nierproblemen: vraag de streefwaarde eerst na bij je huisarts.</div>
   <button class="btn" id="s_save">Bewaren</button>
  </div>
  <div class="card">
@@ -293,7 +305,7 @@ li.rv{display:block;padding:12px 2px}
      <label>Hoe wil je de kcal ingeven?</label>
      <div class="chips calcsw" id="modeChips"><button class="chip" data-u="1">Totaal per stuk/portie</button><button class="chip" data-u="0">🧮 Via etiket (per 100 g)</button></div>
      <div class="small" id="modeHint"></div>
-     <button class="btn sec" id="askClaude">💬 Kcal niet gekend? Vraag het aan de Claude-app</button>
+     <button class="lnk" id="askClaude" style="padding:8px 0;font-size:14px">💬 Kcal niet gekend? Vraag het aan de Claude-app</button>
     </div>
     <div id="alcBox" style="display:none">
      <label>Naam</label><input id="aName" placeholder="bv. Duvel">
@@ -307,10 +319,12 @@ li.rv{display:block;padding:12px 2px}
     </div>
     <div id="per100Box"><label>kcal per 100 g / 100 ml</label><input id="pPer100" inputmode="decimal"></div>
     <div id="unitBox"><label>kcal per stuk / portie</label><input id="pUnit" inputmode="decimal"></div>
-    <div id="gramBox"><label>Gewicht van 1 stuk of potje (g of ml)</label><input id="pG" inputmode="decimal"><div class="chips" id="gChips"></div></div>
-    <label>Aantal</label>
+    <div id="protBox" style="display:none"><label id="protLbl">Proteïne per 100 g (etiket, mag leeg)</label><input id="pProt" inputmode="decimal" placeholder="bv. 4,5"></div>
+    <div id="gramBox"><label>Hoeveel per keer? (g of ml)</label><input id="pG" inputmode="decimal"><div class="amt" id="gChips"></div></div>
+    <label id="nLbl">Aantal</label>
     <div class="stepper"><button id="nMin">−</button><input id="pN" inputmode="decimal"><button id="nPlus">＋</button></div>
     <div class="total" id="pTot">0 kcal</div>
+    <div class="small" id="pTotSub"></div>
     <label>Maaltijd</label><div class="chips" id="mealChips"></div>
     <button class="btn" id="pAdd">Toevoegen</button>
     <button class="btn sec" id="pOther" style="display:none">🔁 Ander product kiezen</button>
@@ -323,6 +337,7 @@ li.rv{display:block;padding:12px 2px}
 
 <script src="voeding.js"></script>
 <script src="gerechten.js"></script>
+<script src="macros.js"></script>
 <script>
 'use strict';
 const KEY='calorieteller_v1';
@@ -359,6 +374,25 @@ const EMPTY={food:[],polTot:'',polAct:'',note:''};
 const getDay=d=>S.days[d]||EMPTY;
 const mutDay=d=>S.days[d]||(S.days[d]={food:[],polTot:'',polAct:'',note:''});
 const eaten=d=>getDay(d).food.reduce((a,f)=>a+(f.kcal||0),0);
+/* proteïne, koolhydraten, vet: per product per 100 g (mac) of per stuk (macU) als [p,c,f]; per item de totalen in gram */
+const MAC=typeof MACROS!=='undefined'?MACROS:{};
+const usdaMac=k=>{const m=/^usda:(\d+)$/.exec(k||'');return m&&MAC[m[1]]?MAC[m[1]]:null};
+const r1=v=>Math.round(v*10)/10;
+function setMacros(it,pr){ // vult it.p/it.c/it.f uit het product; onbekend blijft leeg
+ delete it.p;delete it.c;delete it.f;
+ const per=it.unitKcal!=null?(pr.macU||null):(pr.mac||usdaMac(pr.key)||null);if(!per)return it;
+ const fac=it.unitKcal!=null?(it.n||1):(it.n||1)*(it.g||0)/100;
+ ['p','c','f'].forEach((k,i)=>{if(per[i]!=null)it[k]=r1(fac*per[i])});
+ return it}
+function macDay(d){const t={p:0,c:0,f:0,miss:0};
+ getDay(d).food.forEach(f=>{if(f.p==null){if(f.kcal>0)t.miss++}else t.p+=f.p;t.c+=f.c||0;t.f+=f.f||0});return t}
+const protF=()=>{const v=P().protF;return v==null?1.2:num(v)||0};
+// eenmalig: bestaande items en producten uit de basislijst krijgen alsnog hun proteïne/koolhydraten/vet
+if(!S.macV){
+ Object.values(S.days).forEach(dy=>(dy.food||[]).forEach(it=>{if(it.p==null&&it.unitKcal==null&&usdaMac(it.key))setMacros(it,{key:it.key})}));
+ Object.entries(S.foods).forEach(([k,f])=>{if(!f.mac&&usdaMac(k))f.mac=usdaMac(k)});
+ S.macV=1;save()}
+function protGoal(){const f=protF();if(!f)return null;const w=lastW(),g=num(P().goal);const base=g&&w?Math.min(g,w):w||g;return base?Math.round(f*base):null}
 
 function bmi(w){const h=num(P().h);return h&&w?w/h/h:null}
 function bmiCat(b){if(b==null)return['–','#B0BEC5'];if(b<18.5)return['Ondergewicht','#1F6F8B'];if(b<25)return['Normaal gewicht','#2E7D5B'];if(b<30)return['Overgewicht','#F28C28'];return['Obesitas','#C62828']}
@@ -448,13 +482,15 @@ function renderToday(){
   if(e.partial)html+=`<div class="small" style="margin-top:6px">Je maximum groeit nog mee met wat je vandaag beweegt.</div>`;
   else if(e.budget<minK)html+=`<div class="small" style="color:var(--o);margin-top:6px">⚠️ Je maximum ligt onder ${f0(minK)} kcal, het minimum dat vaak aangeraden wordt zonder medische begeleiding. Overweeg een trager tempo.</div>`;
  }
+ html+=protBlock(cur);
  $('bal').innerHTML=html;
  // maaltijden
  const dy=getDay(cur);
  $('meals').innerHTML=MEALS.map(([k,lbl])=>{
   const items=dy.food.map((f,i)=>({f,i})).filter(x=>x.f.meal===k),sum=items.reduce((a,x)=>a+x.f.kcal,0);
   if(!items.length)return `<div class="card meal empty"><h2>${lbl}<button class="lnk" data-add="${k}">＋ toevoegen</button></h2></div>`;
-  return `<div class="card meal"><h2>${lbl}<span>${f0(sum)+' kcal'}</span></h2>
+  const ps=items.reduce((a,x)=>a+(x.f.p||0),0);
+  return `<div class="card meal"><h2>${lbl}<span>${f0(sum)+' kcal'}${protF()&&ps>=1?`<small> · ${f0(ps)} g prot.</small>`:''}</span></h2>
    <ul>${items.map(({f,i})=>`<li><span class="nm" data-edit="${i}">${esc(f.name)}<small>${esc(amountTxt(f))}</small></span><span class="v">${f0(f.kcal)}</span><button class="x" data-del="${i}" aria-label="Verwijderen">✕</button></li>`).join('')}</ul>
    <button class="lnk" data-add="${k}">＋ toevoegen</button></div>`}).join('');
  $('meals').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openSheet(b.dataset.add));
@@ -466,6 +502,22 @@ function renderToday(){
  week();
  $('tip').textContent=TIPS[Math.floor(Date.now()/DAY)%TIPS.length];
 }
+// proteïne: balk met streefwaarde; koolhydraten en vet enkel ter info in een uitklapvak
+function protBlock(d){
+ const goal=protGoal(),m=macDay(d),any=getDay(d).food.length;
+ if(!goal&&!any)return'';
+ let h='<div class="prot">';
+ if(goal){const pct=Math.min(100,m.p/goal*100),ok=m.p>=goal;
+  h+=`<div class="prow"><b>🥚 Proteïne</b><span><b style="color:${ok?'var(--g)':'var(--t)'}">${f0(m.p)}</b> / ${f0(goal)} g${ok?' ✓':''}</span></div>
+  <div class="bar thin"><div class="${ok?'':'grey'}" style="width:${pct}%"></div></div>`;
+  // 's avonds een tip als het nog ver onder de streefwaarde zit (enkel vandaag)
+  if(d===today()&&!ok&&new Date().getHours()>=18&&m.p<goal*.7)h+=`<div class="small">Nog ${f0(goal-m.p)} g te gaan. Eiwitrijk: plattekaas, Griekse yoghurt, ei, kip, vis, linzen.</div>`;
+  const wk=[...Array(7)].map((_,i)=>addDays(d,-i)).filter(x=>getDay(x).food.length);
+  if(wk.length>=3){const av=wk.reduce((a,x)=>a+macDay(x).p,0)/wk.length;h+=`<div class="small">Gemiddeld laatste 7 dagen: ${f0(av)} g per dag (${f0(av/goal*100)}% van je doel).</div>`}
+ }
+ if(m.miss)h+=`<div class="small">${m.miss} ${m.miss===1?'product':'producten'} zonder proteïnegegevens, niet meegeteld.</div>`;
+ if(any)h+=`<details class="mac"><summary>Koolhydraten, vet en proteïne</summary><div class="small">Koolhydraten ${f0(m.c)} g · Vet ${f0(m.f)} g · Proteïne ${f0(m.p)} g<br>Ter info, voor zover de gegevens gekend zijn.</div></details>`;
+ return h+'</div>'}
 function amountTxt(f){
  if(f.unitKcal!=null)return `${cv(f.n)} × ${f0(f.unitKcal)} kcal`;
  const amt=f.pl?(/\(|\bcl\b|\bml\b/.test(f.pl)?f.pl:f.pl+' ('+cv(f.g)+' g)'):cv(f.g)+' g';
@@ -560,7 +612,7 @@ function renderSettings(){
  $('welcome').style.display=p.name&&p.h&&p.sex&&p.birth?'none':'block';
  $('s_name').value=p.name||'';$('s_sex').value=p.sex||'';$('s_birth').value=p.birth||'';$('s_h').value=cv(p.h);
  $('s_start').value=p.start||'';$('s_sw').value=cv(p.sw);$('s_goal').value=cv(p.goal);$('s_rate').value=cv(p.rate);
- $('s_act').value=String(p.act||1.2);
+ $('s_act').value=String(p.act||1.2);$('s_prot').value=String(protF());
  const favs=Object.entries(S.foods).sort((a,b)=>a[1].name.localeCompare(b[1].name,'nl'));
  $('favN').textContent=favs.length;
  $('favList').innerHTML=favs.map(([k,f])=>`<li><span class="nm">${esc(f.name)}<small>${esc(f.brand||'')} ${f.unitKcal!=null?f0(f.unitKcal)+' kcal/stuk':f0(f.per100)+' kcal/100 g'}</small></span><button class="x" data-k="${esc(k)}" aria-label="Verwijderen">✕</button></li>`).join('')||'<li class="small">Nog geen producten.</li>';
@@ -578,7 +630,7 @@ $('s_save').onclick=()=>{const p=P();
  const by=num($('s_birth').value);p.birth=by&&by>1900&&by<2020?Math.round(by):'';
  let h=num($('s_h').value);if(h&&h>3)h=h/100;p.h=h&&h>1&&h<2.5?h:'';
  p.start=$('s_start').value||p.start;p.sw=num($('s_sw').value)??'';p.goal=num($('s_goal').value)??'';
- const r=num($('s_rate').value);p.rate=r&&r>0&&r<=1.5?r:0.5;p.act=num($('s_act').value)||1.2;
+ const r=num($('s_rate').value);p.rate=r&&r>0&&r<=1.5?r:0.5;p.act=num($('s_act').value)||1.2;p.protF=num($('s_prot').value)??1.2;
  if(p.sw!==''&&!Object.keys(S.weights).length&&p.start)S.weights[p.start]=p.sw;
  save();render();toast('Bewaard ✓');
  if(p.name&&p.h&&p.sex&&p.birth)setTimeout(()=>go('today'),600)};
@@ -661,7 +713,7 @@ function renderQueue(){$('queue').innerHTML=SH.queue.length?'<span class="small"
 function setQuery(q){$('q').value=q;SH.more=false;$('onlineBox').style.display='none';renderQueue();const n=renderLocal();if(!n&&navigator.onLine)offSearch()}
 /* ingebouwde lijst (voeding.js, USDA) + extra zoekwoorden */
 const ALIAS={'Wit brood':'boterham sandwich toast','Bruin/volkorenbrood':'boterham bruin grijs','Meergranenbrood':'boterham','Stokbrood':'baguette','Pistolet':'broodje','Pitabrood':'pita','Koffiekoek (met fruit)':'koffiekoek','Havermout (droog)':'havervlokken','Havermoutpap (met water)':'pap','Granola / krokante muesli':'muesli','Halvarine (40%)':'smeer','Minarine (60%)':'smeer becel','Chocopasta (hazelnoot)':'choco nutella','Confituur':'jam','Hesp':'ham','Gouda (kaas)':'kaas jonge','Emmentaler (kaas)':'kaas','Brie':'kaas','Camembert':'kaas','Mozzarella':'kaas','Parmezaan':'kaas','Feta':'kaas','Roomkaas':'kaas philadelphia','Cottage cheese':'kaas','Ricotta':'kaas','Ei, gekookt':'eitje','Spiegelei':'eitje','Roerei':'eitje','Room (vloeibaar)':'kookroom','Koffiemelk / koffieroom':'melk','Vanille-ijs':'ijsje roomijs','Aardappelen, gekookt':'patatten','Frieten (frituur)':'friet frietjes patat','Ovenfrieten':'friet frietjes','Rijst wit, gekookt':'rijst','Pasta, gekookt':'spaghetti macaroni penne','Rundergehakt, gebakken':'gehakt','Varkensgehakt, gebakken':'gehakt','Gehaktballetjes':'balletjes','Steak':'biefstuk','Spek, gebakken':'spekjes bacon','Braadworst':'worst','Knakworst':'worst frankfurter','Zalm, gebakken':'vis','Kabeljauw':'vis','Garnalen':'grijze','Mosselen':'moules','Vissticks':'vis','Spaghetti bolognese':'spaghetti','Pizza (kaas)':'pizza',"Pinda's":'nootjes','Chips':'chipjes','Melkchocolade':'chocolade','Pure chocolade':'chocolade','Boterkoekjes':'koekje','Chocoladekoekjes':'koekje','Gemberkoekjes':'koekje','Cake':'cake','Gummisnoep':'snoep','Mueslireep':'reep','Koffie, zwart':'koffie','Cola zero/light':'cola','Frisdrank sinaas':'fanta sinas','Sinaasappelsap':'appelsiensap fruitsap','Appelsap':'fruitsap','Bier (pils)':'pintje','Rode wijn':'wijn','Witte wijn':'wijn','Sterkedrank':'jenever whisky gin rum vodka','Mayonaise':'mayo','Vinaigrette':'dressing','Tomatensaus':'saus','Sinaasappel':'appelsien','Mandarijn':'clementine','Aardbeien':'aardbei','Druiven':'druif'};
-const BASEL=[...(typeof BASE!=='undefined'?BASE:[]),...(typeof DISHES!=='undefined'?DISHES:[])].map(([name,per100,portions,id,extra])=>({key:'usda:'+id,name,per100,portions,src:'USDA',hay:norm(name+' '+(ALIAS[name]||'')+' '+(extra||''))}));
+const BASEL=[...(typeof BASE!=='undefined'?BASE:[]),...(typeof DISHES!=='undefined'?DISHES:[])].map(([name,per100,portions,id,extra])=>({key:'usda:'+id,name,per100,portions,src:'USDA',mac:MAC[id]||null,hay:norm(name+' '+(ALIAS[name]||'')+' '+(extra||''))}));
 // verborgen producten (✕ in de resultaten): komen niet meer terug bij zoeken of automatisch invullen
 const isHidden=k=>!!(S.hidden&&S.hidden[k]);
 function hideProduct(k,name){
@@ -763,10 +815,10 @@ function candidates(text,hint){
 // maak een dag-item uit product + hoeveelheid (zelfde vorm als bij handmatig toevoegen)
 function makeItem(pr,n,g,meal){
  const it={name:pr.name,brand:pr.brand||'',meal,n,key:pr.key};
- if(pr.unitKcal!=null){it.unitKcal=pr.unitKcal;it.kcal=Math.round(n*pr.unitKcal);return it}
+ if(pr.unitKcal!=null){it.unitKcal=pr.unitKcal;it.kcal=Math.round(n*pr.unitKcal);return setMacros(it,pr)}
  it.g=g;it.per100=pr.per100;it.kcal=Math.round(n*g*(pr.per100||0)/100);
  const pl=porLabel(pr,g);if(pl)it.pl=pl;
- return it}
+ return setMacros(it,pr)}
 function splitSpoken(t){
  const parts=[];
  t.split(/\s*(?:,|;|\.|\ben daarna\b|\ben ook\b|\bplus\b|\ben\b)\s*/i).map(s=>s.trim()).filter(s=>s.length>1).forEach(s=>{
@@ -824,7 +876,9 @@ function saveRecipe(){
  if(!name){toast('Geef het gerecht een naam');$('recName').focus();return}
  if(!ok.length)return;
  const tot=ok.reduce((a,r)=>a+r.it.kcal,0),key='rec:'+norm(name),nm=name.charAt(0).toUpperCase()+name.slice(1);
- S.foods[key]={name:nm,brand:'Eigen gerecht',unitKcal:Math.round(tot/por),
+ // proteïne enz. per portie, enkel als het van elk ingrediënt gekend is
+ const mU=['p','c','f'].map(k=>ok.every(r=>r.it[k]!=null||r.it.kcal===0)?r1(ok.reduce((a,r)=>a+(r.it[k]||0),0)/por):null);
+ S.foods[key]={name:nm,brand:'Eigen gerecht',unitKcal:Math.round(tot/por),macU:mU.some(v=>v!=null)?mU:undefined,
   recipe:{por,tot:Math.round(tot),items:ok.map(r=>({name:r.it.name,amt:amountTxt(r.it),kcal:r.it.kcal}))},
   uses:(S.foods[key]||{}).uses||0,last:Date.now()};
  (S.picks||(S.picks={}))[tokens(nm).join(' ')]=key;
@@ -865,7 +919,7 @@ $('rvList').onclick=e=>{
  renderReview()};
 function saveFav(it,pr,isNew){
  const old=S.foods[it.key]||{};
- S.foods[it.key]={name:it.name,brand:it.brand,code:pr.code||old.code||'',per100:it.per100??null,unitKcal:it.unitKcal??null,g:it.g??old.g??null,serving:pr.serving??old.serving??null,portions:pr.portions??old.portions??null,drink:pr.drink??old.drink??undefined,uses:(old.uses||0)+(isNew?1:0),last:Date.now()};
+ S.foods[it.key]={name:it.name,brand:it.brand,code:pr.code||old.code||'',per100:it.per100??null,unitKcal:it.unitKcal??null,g:it.g??old.g??null,serving:pr.serving??old.serving??null,portions:pr.portions??old.portions??null,drink:pr.drink??old.drink??undefined,mac:pr.mac??old.mac??usdaMac(it.key)??undefined,macU:pr.macU??old.macU??undefined,recipe:pr.recipe??old.recipe??undefined,uses:(old.uses||0)+(isNew?1:0),last:Date.now()};
  if(it.unitKcal==null)delete S.foods[it.key].unitKcal;
 }
 $('rvAdd').onclick=()=>{
@@ -893,7 +947,8 @@ function packPortion(q,pq){
  return null}
 function mapOff(p){const n=p.nutriments||{};let k=num(n['energy-kcal_100g']);if(k==null&&num(n.energy_100g)!=null)k=num(n.energy_100g)/4.184;
  const pk=packPortion(p.quantity,num(p.product_quantity));
- return{key:'off:'+p.code,code:p.code,drink:/\d\s*(ml|cl|l)\b/i.test(p.quantity||'')||undefined,name:(p.product_name_nl||p.product_name||p.product_name_fr||p.product_name_en||'').trim(),brand:(p.brands||'').split(',')[0].trim(),per100:k!=null?Math.round(k):null,serving:num(p.serving_quantity),portions:pk?[pk]:null}}
+ const mp=num(n.proteins_100g),mc=num(n.carbohydrates_100g),mf=num(n.fat_100g);
+ return{key:'off:'+p.code,code:p.code,mac:mp==null&&mc==null&&mf==null?null:[mp,mc,mf],drink:/\d\s*(ml|cl|l)\b/i.test(p.quantity||'')||undefined,name:(p.product_name_nl||p.product_name||p.product_name_fr||p.product_name_en||'').trim(),brand:(p.brands||'').split(',')[0].trim(),per100:k!=null?Math.round(k):null,serving:num(p.serving_quantity),portions:pk?[pk]:null}}
 async function getJSON(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 let lastRes=[];
 async function offSearch(){
@@ -937,7 +992,7 @@ function pickAlc(){
  $('aName').value=pq.term?pq.term.charAt(0).toUpperCase()+pq.term.slice(1):'';$('aPct').value='';$('aCarb').value='';$('aMl').value=pq.grams?cv(pq.grams):'330';$('pN').value=cv(pq.n||1);
  $('aChips').innerHTML=[[250,'glas 25 cl'],[330,'flesje 33 cl'],[750,'fles 75 cl'],[150,'wijnglas 15 cl'],[40,'borrel 4 cl']].map(([v,l])=>`<button class="chip" data-ml="${v}">${l}</button>`).join('');
  $('aChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('aMl').value=b.dataset.ml;calc()});
- ['pNameBox','per100Box','unitBox','gramBox'].forEach(id=>$(id).style.display='none');$('alcBox').style.display='block';
+ ['pNameBox','per100Box','unitBox','gramBox','protBox'].forEach(id=>$(id).style.display='none');$('alcBox').style.display='block';$('nLbl').textContent='Aantal glazen of flesjes';$('pTotSub').textContent='';
  renderMealChips();$('pAdd').textContent=SH.rvIdx!=null?'Bewaren':'Toevoegen';$('pOther').style.display=SH.rvIdx!=null?'block':'none';showStep('portion');calc();
  setTimeout(()=>$($('aName').value?'aPct':'aName').focus(),50);
 }
@@ -954,23 +1009,38 @@ function pick(prod,item){
  $('pName').textContent=newCode?'Nieuw product':prod.name||'Zelf ingeven';
  $('pBrand').innerHTML=newCode&&prod.per100!=null?`Open Food Facts kent barcode ${esc(prod.code)}, maar zonder naam. Geef een naam in; de volgende keer herkent de app deze barcode meteen.`:newCode?`Barcode ${esc(prod.code)} is nog niet gekend. Neem de <b>naam</b> en de <b>kcal per 100 g</b> over van het etiket, en het gewicht van één stuk of potje. De volgende keer herkent de app deze barcode meteen.`:esc(prod.brand||'');
  $('pNameBox').style.display=manual?'block':'none';$('pNameIn').placeholder=newCode?'bv. Yoghurt aardbei (merk)':'bv. Boterham met kaas';$('pNameIn').value=manual&&!newCode?(pq?pq.term:''):'';
- const unit=prod.unitKcal!=null||(manual&&!newCode);SH.unit=unit;
+ // zelf ingeven start standaard met de rekenhulp via het etiket (kcal per 100 g)
+ const unit=prod.unitKcal!=null;SH.unit=unit;
  $('per100Box').style.display=unit?'none':'block';$('gramBox').style.display=unit?'none':'block';$('unitBox').style.display=unit?'block':'none';
  $('pPer100').value=cv(prod.per100);$('pUnit').value=cv(prod.unitKcal);$('pG').value=cv(Math.round(g*10)/10);$('pN').value=cv(n);
- // dezelfde snelle porties als in de controlelijst; zonder eigen porties ook enkele gewichten
- $('gramBox').querySelector('label').textContent=isDrink(prod)?'Hoeveelheid per glas of fles (ml)':'Gewicht van 1 stuk of potje (g of ml)';
- const opts=porOpts(prod).map(([l,gr])=>[gr,/^\d+ g$|\bcl\b|\(|±/.test(l)?l:`${l} · ${cv(gr)} g`]);
- if(!por.length&&!isDrink(prod))[50,125,150,200,250].forEach(v=>{if(!opts.some(o=>o[0]===v))opts.push([v,v+' g'])});
- $('gChips').innerHTML=opts.map(([v,l])=>`<button class="chip" data-g="${v}">${esc(l)}</button>`).join('');
- $('gChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('pG').value=cv(b.dataset.g);calc()});
+ const own=(unit?prod.macU:prod.mac)||null;$('pProt').value=own&&own[0]!=null&&!usdaMac(prod.key)?cv(own[0]):'';
+ // snelle hoeveelheden: eigen porties van het product, anders lepels, potjes, glazen en gewichten in groepjes
+ $('gramBox').querySelector('label').textContent=isDrink(prod)?'Hoeveel per glas of fles? (ml)':'Hoeveel per keer? (g of ml)';
+ const chipsH=list=>'<div class="chips">'+list.map(([v,l])=>`<button class="chip" data-g="${v}">${esc(l)}</button>`).join('')+'</div>';
+ if(por.length||prod.serving||isDrink(prod)){
+  const opts=porOpts(prod).map(([l,gr])=>[gr,/^\d+ g$|\bcl\b|\(|±/.test(l)?l:`${l} · ${cv(gr)} g`]);
+  $('gChips').innerHTML=chipsH(opts);
+ }else $('gChips').innerHTML=AMT.map(([t,l])=>`<h4>${t}</h4>`+chipsH(l)).join('');
+ $('gChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('pG').value=cv(b.dataset.g);$('gChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));calc()});
  renderMealChips();
- if(manual)setMode(unit,true);
+ if(manual)setMode(unit,true);else protUI();
  $('pAdd').textContent=SH.editIdx!=null||SH.rvIdx!=null?'Bewaren':'Toevoegen';
  $('pOther').style.display=SH.rvIdx!=null?'block':'none';
  showStep('portion');calc();
- if(manual)setTimeout(()=>$(($('pNameIn').value?'pUnit':'pNameIn')).focus(),50);
+ if(manual)setTimeout(()=>$(($('pNameIn').value?(unit?'pUnit':'pPer100'):'pNameIn')).focus(),50);
  else if(prod.per100==null)setTimeout(()=>$('pPer100').focus(),50);
 }
+// snelle hoeveelheden voor producten zonder eigen porties (1 ml telt als 1 g; de grammen staan er telkens bij)
+const AMT=[
+ ['Lepels',[[5,'1 koffielepel · 5 g'],[15,'1 eetlepel · 15 g']]],
+ ['Potje, schaaltje, kom',[[125,'1 potje · 125 g'],[150,'1 schaaltje · 150 g'],[250,'1 kom · 250 ml'],[300,'1 bord · 300 g']]],
+ ['Drank',[[150,'15 cl'],[200,'20 cl'],[250,'25 cl'],[330,'33 cl'],[500,'50 cl']]],
+ ['Gewicht',[[10,'10 g'],[25,'25 g'],[50,'50 g'],[100,'100 g'],[200,'200 g']]]];
+// proteïneveld: enkel tonen als de proteïne van dit product niet gekend is
+function protUI(){const pr=SH.prod||{},known=SH.unit?!!(pr.macU&&pr.macU[0]!=null&&pr.name):!!((pr.mac&&pr.mac[0]!=null&&pr.name)||usdaMac(pr.key));
+ $('protBox').style.display=!protF()||known?'none':'block';
+ $('protLbl').textContent=SH.unit?'Proteïne per stuk (g, mag leeg)':'Proteïne per 100 g (etiket, mag leeg)';
+ $('nLbl').textContent=SH.unit?'Aantal stuks':'Aantal keer (stuks, lepels, glazen …)'}
 function renderMealChips(){$('mealChips').innerHTML=MEALS.map(([k,l])=>`<button class="chip ${k===SH.meal?'on':''}" data-m="${k}">${l}</button>`).join('');
  $('mealChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{SH.meal=b.dataset.m;renderMealChips()})}
 function calc(){const n=num($('pN').value)||0;let k=null;
@@ -979,8 +1049,17 @@ function calc(){const n=num($('pN').value)||0;let k=null;
   $('aNote').innerHTML=per==null?'Vul het alcoholpercentage en de hoeveelheid in.':
    `Per glas: ${f0(ml*pct/100*ALC_DENS)} g alcohol = ${f0(ml*pct/100*ALC_DENS*ALC_KCAL)} kcal`+(carb!=null?` + ${f0(carb*ml/100*4)} kcal uit koolhydraten.`:'.<br><b>Suikers/koolhydraten niet meegeteld</b> – de echte waarde ligt hoger. Staan ze op het etiket, vul ze dan in.')}
  else if(SH.unit){const u=num($('pUnit').value);k=u!=null?n*u:null}else{const p=num($('pPer100').value),g=num($('pG').value);k=p!=null&&g!=null?n*g*p/100:null}
- $('pTot').textContent=k==null?'– kcal':f0(k)+' kcal';$('pAdd').disabled=k==null||k<0;return k}
-['pPer100','pUnit','pG','pN'].forEach(id=>$(id).addEventListener('input',calc));
+ $('pTot').textContent=k==null?'– kcal':f0(k)+' kcal';$('pAdd').disabled=k==null||k<0;
+ const m=SH.alc?null:prodMac(),g=num($('pG').value),pp=m&&m[0]!=null?(SH.unit?n*m[0]:n*(g||0)*m[0]/100):null;
+ $('pTotSub').textContent=protF()&&pp!=null&&k!=null?`± ${f1(pp)} g proteïne`:'';
+ return k}
+// [p,c,f] van het product zoals nu ingevuld: proteïneveld gaat voor op de gekende waarde
+function prodMac(){const pr=SH.prod||{};
+ let m=SH.unit?(pr.macU||null):(pr.mac||usdaMac(pr.key)||null);
+ const pin=$('protBox').style.display!=='none'?num($('pProt').value):null;
+ if(pin!=null)m=m?[pin,m[1],m[2]]:[pin,null,null];
+ return m}
+['pPer100','pUnit','pG','pN','pProt'].forEach(id=>$(id).addEventListener('input',calc));
 $('nMin').onclick=()=>{const n=num($('pN').value)||1;$('pN').value=cv(n>1?n-1:Math.max(.5,n-.5));calc()};
 $('nPlus').onclick=()=>{const n=num($('pN').value)||0;$('pN').value=cv(n<1?n+.5:n+1);calc()};
 $('manual').onclick=()=>pick({});
@@ -990,9 +1069,9 @@ function setMode(unit,quiet){
  $('unitBox').style.display=unit?'block':'none';$('per100Box').style.display=unit?'none':'block';$('gramBox').style.display=unit?'none':'block';
  $('modeChips').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.u==='1')===unit));
  $('modeHint').innerHTML=unit?'Vul de kcal van één stuk of portie in.':
-  'Neem de <b>kcal per 100 g</b> over van het etiket. Vul bij <b>gewicht</b> het gewicht van één stuk, snee of potje in, en bij <b>aantal</b> hoeveel je er nam.<br>Bv. 3 sneetjes kalkoengebraad van 15 g: gewicht 15, aantal 3. Een schaaltje yoghurt van 150 g: gewicht 150, aantal 1.';
- if(!quiet)setTimeout(()=>$(unit?'pUnit':'pPer100').focus(),50);
- calc()}
+  'Neem de <b>kcal per 100 g</b> over van het etiket. Tik dan hoeveel je per keer nam (een lepel, potje, glas of gewicht) en hoeveel keer.<br>Bv. 3 sneetjes kalkoengebraad van 15 g: typ 15 bij "hoeveel per keer" en zet het aantal op 3.';
+ if(!quiet){$('pProt').value='';setTimeout(()=>$(unit?'pUnit':'pPer100').focus(),50)}
+ protUI();calc()}
 $('modeChips').querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.u==='1'));
 // vraag via het deelmenu doorgeven aan de Claude-app (gratis); het antwoord vul je zelf in via de rekenhulp
 $('askClaude').onclick=async()=>{
@@ -1008,13 +1087,18 @@ $('pAdd').onclick=()=>{
  if(SH.alc){const ml=num($('aMl').value);name=`${name} (${cv(num($('aPct').value))}%, ${ml%10?cv(ml)+' ml':cv(ml/10)+' cl'}${num($('aCarb').value)==null?', zonder suikers':''})`}
  const n=num($('pN').value)||1;
  const it={name,brand:pr.brand||'',meal:SH.meal,n,kcal:Math.round(k),key:pr.key||'own:'+norm(name)};
- if(SH.alc){it.unitKcal=Math.round(alcPer());it.kcal=Math.round(n*it.unitKcal)}else if(SH.unit)it.unitKcal=num($('pUnit').value);else{it.g=num($('pG').value);it.per100=num($('pPer100').value);const pl=pr.name?porLabel(pr,it.g):null;if(pl)it.pl=pl}
+ let prM=pr;
+ if(SH.alc){it.unitKcal=Math.round(alcPer());it.kcal=Math.round(n*it.unitKcal);
+  const carb=num($('aCarb').value),ml=num($('aMl').value);prM={...pr,macU:[0,carb!=null?r1(carb*ml/100):null,0]}} // alcohol: geen proteïne of vet
+ else{const m=prodMac();prM=SH.unit?{...pr,macU:m||undefined}:{...pr,mac:m||undefined};
+  if(SH.unit)it.unitKcal=num($('pUnit').value);else{it.g=num($('pG').value);it.per100=num($('pPer100').value);const pl=pr.name?porLabel(pr,it.g):null;if(pl)it.pl=pl}}
+ setMacros(it,{...prM,key:it.key});
  if(SH.rvIdx!=null){ // terug naar de controlelijst
-  SH.review[SH.rvIdx]={text:SH.review[SH.rvIdx].text,prod:{...pr,name,key:it.key,unitKcal:it.unitKcal??pr.unitKcal},it,flag:null};
+  SH.review[SH.rvIdx]={text:SH.review[SH.rvIdx].text,prod:{...prM,name,key:it.key,unitKcal:it.unitKcal??pr.unitKcal},it,flag:null};
   SH.rvIdx=null;showStep('review');renderReview();return}
  const d=mutDay(cur);
  if(SH.editIdx!=null)d.food[SH.editIdx]=it;else d.food.push(it);
- saveFav(it,pr,SH.editIdx==null);
+ saveFav(it,prM,SH.editIdx==null);
  save();toast(`${name}: ${f0(it.kcal)} kcal ✓`);
  if(SH.editIdx==null&&SH.queue.length){const q=SH.queue.shift();showStep('search');setQuery(q)}
  else closeSheet();
@@ -1022,7 +1106,7 @@ $('pAdd').onclick=()=>{
 function editItem(i){const f=getDay(cur).food[i];if(!f)return;
  openSheet(f.meal);SH.editIdx=i;SH.meal=f.meal;
  const fav=S.foods[f.key]||{};
- pick({key:f.key,name:f.name,brand:f.brand,per100:f.per100??null,unitKcal:f.unitKcal??null,serving:fav.serving,portions:fav.portions,code:fav.code},f);
+ pick({key:f.key,name:f.name,brand:f.brand,per100:f.per100??null,unitKcal:f.unitKcal??null,serving:fav.serving,portions:fav.portions,code:fav.code,mac:fav.mac,macU:fav.macU},f);
 }
 
 /* spraak */
