@@ -268,7 +268,7 @@ li.rv{display:block;padding:12px 2px}
    </div>
   </details>
  </div>
- <p class="small" style="text-align:center;margin:18px 0 6px">Door Peter Couckuyt</p>
+ <p class="small" style="text-align:center;margin:18px 0 6px">Door Peter Couckuyt · versie <span class="appv"></span></p>
 </section>
 </main>
 
@@ -294,6 +294,10 @@ li.rv{display:block;padding:12px 2px}
    <div id="photoRow" class="photo">
     <button class="btn sec" id="photoBtn">📷 Foto van je eten → Claude schat het</button>
     <div id="photoReady" class="photoReady" style="display:none"><img id="photoPrev" alt=""><button class="btn" id="photoShare">📤 Stuur naar de Claude-app</button></div>
+    <div id="photoAlt" class="pack" style="display:none">
+     <div class="small" id="photoAltTxt"></div>
+     <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Open de Claude-app</a>
+    </div>
     <button class="btn" id="pasteBtn" style="display:none">📋 Antwoord van Claude plakken</button>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
    </div>
@@ -376,6 +380,8 @@ const f0=n=>n==null||isNaN(n)?'–':Math.round(n).toLocaleString('nl-BE');
 const cv=v=>v==null||v===''?'':String(v).replace('.',',');
 // wat je open- of dichtklapte op het scherm Vandaag, blijft zo zolang de app open staat
 const UI={more:false,meals:new Set()};
+// versienummer (zelfde als in sw.js), onderaan bij Instellingen zichtbaar
+const APPV='18';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
 const toD=s=>new Date(s+'T12:00:00');
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const today=()=>iso(new Date());
@@ -1177,16 +1183,18 @@ $('photoBtn').onclick=()=>$('photoIn').click();
 let photoFile=null;
 $('photoIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
  photoFile=f;const im=$('photoPrev');if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(f);
- $('photoReady').style.display='flex';$('photoShare').focus()};
-function photoNoShare(){navigator.clipboard&&navigator.clipboard.writeText(PHOTO_Q).catch(()=>{});
- S.photoAt=Date.now();save();showPaste();
- alert('Je gsm laat hier geen foto delen. De vraag is gekopieerd: open de Claude-app, voeg de foto toe en plak de vraag. Kopieer daarna het antwoord en tik hier op 📋 Antwoord van Claude plakken.')}
+ $('photoReady').style.display='flex';$('photoAlt').style.display='none';$('photoShare').focus()};
+// lukt delen niet, dan geen melding maar een knop: neem de foto in de Claude-app zelf, de vraag staat op het klembord
+function photoNoShare(why){navigator.clipboard&&navigator.clipboard.writeText(PHOTO_Q).catch(()=>{});
+ S.photoAt=Date.now();save();showPaste();$('photoReady').style.display='none';
+ $('photoAltTxt').innerHTML=`Delen van de foto lukt niet op deze gsm${why?` (${esc(why)}, versie ${APPV})`:''}. Geen probleem: de vraag staat op je klembord.<br>1. Tik hieronder op <b>Open de Claude-app</b>.<br>2. Neem daar de foto (camera-icoon) en plak de vraag (lang drukken → Plakken).<br>3. Kopieer het antwoord en tik hier op <b>📋 Antwoord van Claude plakken</b>.`;
+ $('photoAlt').style.display='block'}
 $('photoShare').onclick=()=>{const f=photoFile;if(!f)return;
- if(!(navigator.canShare&&navigator.canShare({files:[f]}))){photoNoShare();return}
+ if(!(navigator.canShare&&navigator.canShare({files:[f]}))){photoNoShare(navigator.share?'geen foto':'geen deelmenu');return}
  navigator.share({files:[f],text:PHOTO_Q}).then(()=>{
   S.photoAt=Date.now();save();$('photoReady').style.display='none';showPaste();
   toast('Kopieer het antwoord van Claude en tik dan op 📋 Antwoord plakken')})
- .catch(err=>{if(err&&err.name==='AbortError')return;photoNoShare()});
+ .catch(err=>{if(err&&err.name==='AbortError')return;photoNoShare(err&&err.name||'fout')});
  // reserve: komt de vraag niet mee in de Claude-app, dan staat ze op het klembord
  if(navigator.clipboard)navigator.clipboard.writeText(PHOTO_Q).catch(()=>{})};
 function parsePhoto(t){const out=[],n=s=>s==null?null:num(String(s).replace(/[^\d.,]/g,''));
@@ -1197,7 +1205,7 @@ function parsePhoto(t){const out=[],n=s=>s==null?null:num(String(s).replace(/[^\
 function photoFill(t){const L=parsePhoto(t);if(!L.length)return false;
  const rows=L.map(x=>{const prod={key:'own:'+norm(x.name),name:x.name,brand:'',per100:Math.round(x.k/x.g*1000)/10,mac:x.pr!=null?[Math.round(x.pr/x.g*1000)/10,null,null]:undefined,portions:[['op de foto',x.g]]};
   return{text:x.name,prod,it:makeItem(prod,1,x.g,SH.meal),flag:'Schatting van Claude: controleer de hoeveelheid',alts:[]}});
- S.photoAt=0;save();showPaste();$('q').value='';$('autoBtn').style.display='none';
+ S.photoAt=0;save();showPaste();$('photoAlt').style.display='none';$('q').value='';$('autoBtn').style.display='none';
  SH.review=SH.review.concat(rows);showStep('review');renderReview();return true}
 $('pasteBtn').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}
  if(!parsePhoto(t).length)t=prompt('Plak hier het antwoord van Claude:')||'';

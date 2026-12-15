@@ -1,5 +1,5 @@
 // Zorgt dat de app ook zonder internet opent. Verhoog VERSION bij elke aanpassing van de app.
-const VERSION = 'calorieteller-17';
+const VERSION = 'calorieteller-18';
 const FILES = ['./', './index.html', './voeding.js', './gerechten.js', './macros.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -13,7 +13,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Open Food Facts: altijd online
   // eerst netwerk (zo krijg je updates), bij geen internet de bewaarde versie
   e.respondWith(
-    fetch(e.request).then(r => {
+    // no-cache: altijd bij GitHub nagaan of er een nieuwe versie is (GitHub laat de browser anders 10 minuten een oude kopie gebruiken)
+    fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(VERSION).then(c => c.put(e.request, copy));
       return r;
