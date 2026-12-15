@@ -105,6 +105,9 @@ details summary{font-weight:700;cursor:pointer;color:var(--g);padding:2px 0}
 details.mac{margin-top:6px}details.mac summary{font-size:13px;font-weight:600}
 .meal h2 small{color:var(--m);font-size:12px;font-weight:400}
 .photo{display:grid;gap:8px;margin-bottom:8px}
+.photoReady{display:flex;gap:10px;align-items:center}
+.photoReady img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+.photoReady .btn{flex:1}
 details.meal>summary{list-style:none;cursor:pointer}
 details.meal>summary::-webkit-details-marker{display:none}
 details.meal>summary h2{margin:0}
@@ -290,6 +293,7 @@ li.rv{display:block;padding:12px 2px}
    <button class="btn" id="autoBtn" style="display:none">✓ Invullen</button>
    <div id="photoRow" class="photo">
     <button class="btn sec" id="photoBtn">📷 Foto van je eten → Claude schat het</button>
+    <div id="photoReady" class="photoReady" style="display:none"><img id="photoPrev" alt=""><button class="btn" id="photoShare">📤 Stuur naar de Claude-app</button></div>
     <button class="btn" id="pasteBtn" style="display:none">📋 Antwoord van Claude plakken</button>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
    </div>
@@ -1168,13 +1172,23 @@ Bijvoorbeeld:
 Zeg daarna in één zin hoe zeker je bent van de hoeveelheden.`;
 const showPaste=()=>{$('pasteBtn').style.display=S.photoAt&&Date.now()-S.photoAt<3*3600e3&&!SH.recipe?'block':'none'};
 $('photoBtn').onclick=()=>$('photoIn').click();
-$('photoIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+// Chrome laat het deelmenu enkel openen meteen na een tik. Na de camera is die tik "op", dus: foto nemen,
+// dan één tik op "Stuur naar de Claude-app" (en daar niets laten wachten vóór navigator.share).
+let photoFile=null;
+$('photoIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+ photoFile=f;const im=$('photoPrev');if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(f);
+ $('photoReady').style.display='flex';$('photoShare').focus()};
+function photoNoShare(){navigator.clipboard&&navigator.clipboard.writeText(PHOTO_Q).catch(()=>{});
  S.photoAt=Date.now();save();showPaste();
- try{await navigator.clipboard.writeText(PHOTO_Q)}catch(err){} // als reserve: komt de vraag niet mee, dan kun je ze in Claude plakken
- try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:PHOTO_Q});
-  toast('Kopieer het antwoord van Claude en tik dan op 📋 Antwoord plakken');return}}
- catch(err){if(err&&err.name==='AbortError')return}
- alert('Delen van de foto lukt hier niet. De vraag is gekopieerd: open de Claude-app, voeg de foto toe en plak de vraag. Kopieer daarna het antwoord en tik hier op 📋 Antwoord van Claude plakken.')};
+ alert('Je gsm laat hier geen foto delen. De vraag is gekopieerd: open de Claude-app, voeg de foto toe en plak de vraag. Kopieer daarna het antwoord en tik hier op 📋 Antwoord van Claude plakken.')}
+$('photoShare').onclick=()=>{const f=photoFile;if(!f)return;
+ if(!(navigator.canShare&&navigator.canShare({files:[f]}))){photoNoShare();return}
+ navigator.share({files:[f],text:PHOTO_Q}).then(()=>{
+  S.photoAt=Date.now();save();$('photoReady').style.display='none';showPaste();
+  toast('Kopieer het antwoord van Claude en tik dan op 📋 Antwoord plakken')})
+ .catch(err=>{if(err&&err.name==='AbortError')return;photoNoShare()});
+ // reserve: komt de vraag niet mee in de Claude-app, dan staat ze op het klembord
+ if(navigator.clipboard)navigator.clipboard.writeText(PHOTO_Q).catch(()=>{})};
 function parsePhoto(t){const out=[],n=s=>s==null?null:num(String(s).replace(/[^\d.,]/g,''));
  for(const m of String(t||'').matchAll(/\[([^\[\]]+)\]/g)){const p=m[1].split(/;|\|/).map(s=>s.trim());if(p.length<3)continue;
   const name=p[0].replace(/^[-•*\s]+/,''),g=n(p[1]),k=n(p[2]),pr=n(p[3]);

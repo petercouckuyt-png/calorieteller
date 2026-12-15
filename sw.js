@@ -1,5 +1,5 @@
 // Zorgt dat de app ook zonder internet opent. Verhoog VERSION bij elke aanpassing van de app.
-const VERSION = 'calorieteller-16';
+const VERSION = 'calorieteller-17';
 const FILES = ['./', './index.html', './voeding.js', './gerechten.js', './macros.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
