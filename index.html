@@ -296,9 +296,10 @@ li.rv{display:block;padding:12px 2px}
     <div id="photoReady" class="photoReady" style="display:none"><img id="photoPrev" alt=""><button class="btn" id="photoShare">📤 Stuur naar de Claude-app</button></div>
     <div id="photoAlt" class="pack" style="display:none">
      <div class="small" id="photoAltTxt"></div>
-     <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Open de Claude-app</a>
+     <a class="btn" id="photoAltLink" href="https://claude.ai/new" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Open de Claude-app</a>
     </div>
     <button class="btn" id="pasteBtn" style="display:none">📋 Antwoord van Claude plakken</button>
+    <button class="lnk" id="claudeSetup" style="text-align:left">⚙️ Eenmalig: Claude laten weten dat foto's over kcal gaan</button>
     <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
    </div>
    <div class="opts">
@@ -381,7 +382,7 @@ const cv=v=>v==null||v===''?'':String(v).replace('.',',');
 // wat je open- of dichtklapte op het scherm Vandaag, blijft zo zolang de app open staat
 const UI={more:false,meals:new Set()};
 // versienummer (zelfde als in sw.js), onderaan bij Instellingen zichtbaar
-const APPV='18';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
+const APPV='19';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
 const toD=s=>new Date(s+'T12:00:00');
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const today=()=>iso(new Date());
@@ -1188,6 +1189,7 @@ $('photoIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.val
 function photoNoShare(why){navigator.clipboard&&navigator.clipboard.writeText(PHOTO_Q).catch(()=>{});
  S.photoAt=Date.now();save();showPaste();$('photoReady').style.display='none';
  $('photoAltTxt').innerHTML=`Delen van de foto lukt niet op deze gsm${why?` (${esc(why)}, versie ${APPV})`:''}. Geen probleem: de vraag staat op je klembord.<br>1. Tik hieronder op <b>Open de Claude-app</b>.<br>2. Neem daar de foto (camera-icoon) en plak de vraag (lang drukken → Plakken).<br>3. Kopieer het antwoord en tik hier op <b>📋 Antwoord van Claude plakken</b>.`;
+ $('photoAltLink').textContent='Open de Claude-app';$('photoAltLink').href='https://claude.ai/new';
  $('photoAlt').style.display='block'}
 $('photoShare').onclick=()=>{const f=photoFile;if(!f)return;
  if(!(navigator.canShare&&navigator.canShare({files:[f]}))){photoNoShare(navigator.share?'geen foto':'geen deelmenu');return}
@@ -1207,9 +1209,31 @@ function photoFill(t){const L=parsePhoto(t);if(!L.length)return false;
   return{text:x.name,prod,it:makeItem(prod,1,x.g,SH.meal),flag:'Schatting van Claude: controleer de hoeveelheid',alts:[]}});
  S.photoAt=0;save();showPaste();$('photoAlt').style.display='none';$('q').value='';$('autoBtn').style.display='none';
  SH.review=SH.review.concat(rows);showStep('review');renderReview();return true}
+// de vraag zelf (met voorbeeldregels) is geen antwoord
+const isQuestion=t=>/Geef per onderdeel|Antwoord met per onderdeel/.test(t||'');
 $('pasteBtn').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}
- if(!parsePhoto(t).length)t=prompt('Plak hier het antwoord van Claude:')||'';
+ if(isQuestion(t)||!parsePhoto(t).length)t=prompt('Plak hier het antwoord van Claude:')||'';
  if(t&&!photoFill(t))toast('Geen regels zoals [naam; gram; kcal; proteïne] gevonden')};
+// terug in de app na een foto: zelf kijken of het antwoord van Claude op het klembord staat (dan hoef je niet te plakken)
+let autoBusy=false;
+async function autoPaste(){
+ if(autoBusy||document.visibilityState!=='visible'||!S.photoAt||Date.now()-S.photoAt>3*3600e3||!(navigator.clipboard&&navigator.clipboard.readText))return;
+ autoBusy=true;
+ try{const t=await navigator.clipboard.readText();
+  if(!isQuestion(t)&&parsePhoto(t).length){
+   if(!$('sheet').classList.contains('on'))openSheet();
+   if(!SH.recipe&&photoFill(t))toast('Antwoord van Claude ingelezen: controleer en voeg toe')}}
+ catch(e){} // geen toestemming voor het klembord: dan blijft de knop 📋 Antwoord plakken
+ finally{autoBusy=false}}
+document.addEventListener('visibilitychange',()=>setTimeout(autoPaste,400));
+window.addEventListener('focus',()=>setTimeout(autoPaste,400));
+// eenmalig in de Claude-app instellen: een foto van eten zonder uitleg = meteen kcal in het formaat van de app
+const CLAUDE_PREF=`Als ik je een foto van eten of drinken stuur zonder verdere uitleg, is dat voor mijn calorie-app. Schat dan meteen wat erop staat en het gewicht van wat zichtbaar is, met typische waarden voor producten uit Belgische winkels. Antwoord met per onderdeel één regel, exact in deze vorm: [naam; gram; kcal; gram proteïne], bijvoorbeeld [Spaghetti bolognese; 350; 480; 22]. Zeg daarna in één zin hoe zeker je bent van de hoeveelheden.`;
+$('claudeSetup').onclick=()=>{
+ if(navigator.clipboard)navigator.clipboard.writeText(CLAUDE_PREF).catch(()=>{});
+ $('photoAltTxt').innerHTML=`<b>Eenmalig instellen</b> (per gsm). De tekst staat op je klembord.<br>1. Tik hieronder op <b>Open de Claude-instellingen</b>, of open in de Claude-app je <b>Instellingen</b> en zoek de <b>persoonlijke voorkeuren</b> (bij Profiel).<br>2. Plak de tekst daar en bewaar.<br>Daarna antwoordt Claude op elke foto van eten meteen met de juiste regels.<br><span style="opacity:.7">${esc(CLAUDE_PREF)}</span>`;
+ $('photoAltLink').textContent='Open de Claude-instellingen';$('photoAltLink').href='https://claude.ai/settings/profile';
+ $('photoAlt').style.display='block'};
 $('pAdd').onclick=()=>{
  const k=calc();if(k==null)return;const pr=SH.prod;
  let name=SH.alc?$('aName').value.trim():(pr.name||$('pNameIn').value.trim());name=name.charAt(0).toUpperCase()+name.slice(1);if(!name){toast('Geef een naam in');$(SH.alc?'aName':'pNameIn').focus();return}
