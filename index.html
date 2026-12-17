@@ -382,7 +382,7 @@ const cv=v=>v==null||v===''?'':String(v).replace('.',',');
 // wat je open- of dichtklapte op het scherm Vandaag, blijft zo zolang de app open staat
 const UI={more:false,meals:new Set()};
 // versienummer (zelfde als in sw.js), onderaan bij Instellingen zichtbaar
-const APPV='19';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
+const APPV='20';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
 const toD=s=>new Date(s+'T12:00:00');
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const today=()=>iso(new Date());
@@ -895,15 +895,22 @@ function splitSpoken(t){
   rest.forEach(r=>parts.push({text:n&&n!==1&&parseQty(r).n==null&&parseQty(r).grams==null?cv(n)+' '+r:r,hint:tokens(parseQty(a).term),topping:true}));
  });
  return parts}
+// te weinig keuzes? vul aan met producten van dezelfde soort (boterham → andere broodsoorten, kaas → andere kazen)
+function moreAlts(best,alts,c){
+ const k=kindOf(best);if(!k||alts.length>=4)return alts;
+ const have=new Set([best.key,...alts.map(a=>a.key)]),out=[...alts];
+ const pool=[...c.map(x=>x.prod),...Object.entries(S.foods).sort((a,b)=>(b[1].uses||0)-(a[1].uses||0)).map(([key,f])=>({...f,key})),...BASEL.filter(b=>!isHidden(b.key))];
+ for(const p of pool){if(out.length>=4)break;if(have.has(p.key))continue;const pk=kindOf(p);if(pk&&pk[0]===k[0]){have.add(p.key);out.push(p)}}
+ return out}
 function autoFill(t){
  stopMic();
  const rows=splitSpoken(t).map(p=>{
   const c=candidates(p.text,p.hint),best=c[0],q=parseQty(p.text),topping=!!p.topping;
   if(!best||best.score<2)return{text:p.text,it:null,alts:c.slice(0,3).map(x=>x.prod),topping};
-  // twijfel: andere producten die bijna even goed passen, tonen we als keuzeknoppen
-  const alts=best.sure?[]:c.slice(1).filter(x=>x.score>=best.score-1).slice(0,3).map(x=>x.prod);
+  // andere producten die ook passen, altijd als keuzeknoppen (ook als de app je vorige keuze al invulde: +5 punten)
+  const alts=moreAlts(best.prod,c.slice(1).filter(x=>x.score>=best.score-(best.sure?6:1)).slice(0,4).map(x=>x.prod),c);
   const {n,g,flag}=amountFor(best.prod,q,topping);
-  return{text:p.text,prod:best.prod,it:makeItem(best.prod,n,g,SH.meal),flag,alts,topping};
+  return{text:p.text,prod:best.prod,it:makeItem(best.prod,n,g,SH.meal),flag,alts,topping,sure:!!best.sure};
  });
  SH.review=SH.review.concat(rows);$('q').value='';$('autoBtn').style.display='none';
  showStep('review');renderReview();
@@ -970,7 +977,7 @@ function rvRow(r,i){
   <div class="rvh" data-act="open"><span class="nm"><b>${esc(it.name)}</b><small>${esc(amountTxt(it))}</small>${r.flag?`<small style="color:var(--o)">⚠️ ${esc(r.flag)}</small>`:''}</span><span class="v">${f0(it.kcal)} kcal</span><button class="x" data-act="del" aria-label="Verwijderen">✕</button></div>
   <div class="ctl"><div class="mini"><button data-act="min" aria-label="Minder">−</button><b>${cv(it.n)}</b><button data-act="plus" aria-label="Meer">＋</button></div>
    <div class="pc">${opts.map(([l,g])=>chip('g',g,l,it.g===g)).join('')}</div></div>
-  ${r.alts&&r.alts.length&&!r.chosen?altBox('Of bedoel je:',r.alts):''}</li>`}
+  ${altBox(r.alts&&r.alts.length?(r.sure||r.chosen?'Andere soort:':'Of bedoel je:'):'Ander product?',r.alts||[])}</li>`}
 function setRow(r,pr,n,g){r.prod=pr;r.it=makeItem(pr,n,g,SH.meal);r.flag=null}
 $('rvList').onclick=e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
