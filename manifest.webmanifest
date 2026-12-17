@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Calorieteller",
   "short_name": "Calorieteller",
   "description": "Gewicht, BMI en calorieën bijhouden",
@@ -9,9 +10,9 @@
   "background_color": "#F4F7F5",
   "theme_color": "#2E7D5B",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "icon-pco-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-pco-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-pco-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-pco.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

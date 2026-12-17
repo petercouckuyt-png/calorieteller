@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Calorieteller">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-pco.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-pco-180.png">
 <title>Calorieteller</title>
 <style>
 :root{--g:#2E7D5B;--g2:#E8F4EE;--b:#1F6F8B;--o:#F28C28;--r:#C62828;--t:#263238;--m:#667A84;--bg:#F4F7F5;--line:#ECEFF1;color-scheme:light}
@@ -382,7 +382,7 @@ const cv=v=>v==null||v===''?'':String(v).replace('.',',');
 // wat je open- of dichtklapte op het scherm Vandaag, blijft zo zolang de app open staat
 const UI={more:false,meals:new Set()};
 // versienummer (zelfde als in sw.js), onderaan bij Instellingen zichtbaar
-const APPV='20';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
+const APPV='21';document.querySelectorAll('.appv').forEach(e=>e.textContent=APPV);
 const toD=s=>new Date(s+'T12:00:00');
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const today=()=>iso(new Date());

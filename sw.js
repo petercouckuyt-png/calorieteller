@@ -1,6 +1,6 @@
 // Zorgt dat de app ook zonder internet opent. Verhoog VERSION bij elke aanpassing van de app.
-const VERSION = 'calorieteller-20';
-const FILES = ['./', './index.html', './voeding.js', './gerechten.js', './macros.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
+const VERSION = 'calorieteller-21';
+const FILES = ['./', './index.html', './voeding.js', './gerechten.js', './macros.js', './manifest.webmanifest', './icon-pco.svg', './icon-pco-180.png', './icon-pco-192.png', './icon-pco-512.png', './icon-pco-maskable.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
